@@ -20,8 +20,8 @@ import {
 import { toast } from "sonner";
 import { createClient } from "@/lib/supabase/client";
 import {
-  formatCurrencyBRL,
-  formatDateBR,
+  formatCurrency,
+  formatDate,
   formatRelativeDays,
   getMaintenanceStatus,
   getWarrantyProgress,
@@ -35,6 +35,7 @@ import {
 } from "@/components/ui/badges";
 import { ItemFormModal } from "@/components/items/item-form-modal";
 import { MaintenanceFormModal } from "@/components/items/maintenance-form-modal";
+import { useI18n } from "@/components/i18n-provider";
 
 interface ItemDetailClientProps {
   initialItem: Item;
@@ -50,6 +51,7 @@ export function ItemDetailClient({
   initialReceiptUrl,
 }: ItemDetailClientProps) {
   const router = useRouter();
+  const { t, locale } = useI18n();
   const [item, setItem] = useState<Item>(initialItem);
   const [logs, setLogs] = useState<MaintenanceLog[]>(initialLogs);
   const [receiptUrl, setReceiptUrl] = useState<string | null>(
@@ -68,6 +70,15 @@ export function ItemDetailClient({
   const mStatus = getMaintenanceStatus(item.next_maintenance_date);
   const isImageReceipt = item.receipt_mime_type?.startsWith("image/");
   const isPdfReceipt = item.receipt_mime_type === "application/pdf";
+
+  const warrantyMonthUnit =
+    item.warranty_months === 1
+      ? t.common.monthSingular
+      : t.common.monthPlural;
+  const maintenanceMonthUnit =
+    item.maintenance_interval_months === 1
+      ? t.common.monthSingular
+      : t.common.monthPlural;
 
   async function refreshReceiptUrl(path: string | null) {
     if (!path) {
@@ -89,9 +100,7 @@ export function ItemDetailClient({
   }
 
   async function handleDeleteItem() {
-    const confirmed = window.confirm(
-      `Tem certeza que deseja excluir "${item.name}"? Esta ação não pode ser desfeita.`,
-    );
+    const confirmed = window.confirm(t.itemDetail.confirmDeleteItem(item.name));
     if (!confirmed) return;
 
     setDeleting(true);
@@ -105,21 +114,19 @@ export function ItemDetailClient({
       const { error } = await supabase.from("items").delete().eq("id", item.id);
       if (error) throw error;
 
-      toast.success("Item excluído do cofre.");
+      toast.success(t.itemDetail.itemDeletedToast);
       router.push("/");
       router.refresh();
     } catch (err) {
       const message =
-        err instanceof Error ? err.message : "Erro ao excluir item.";
+        err instanceof Error ? err.message : t.itemDetail.deleteItemErrorToast;
       toast.error(message);
       setDeleting(false);
     }
   }
 
   async function handleDeleteLog(logId: string) {
-    const confirmed = window.confirm(
-      "Remover este registro do histórico de manutenções?",
-    );
+    const confirmed = window.confirm(t.itemDetail.confirmDeleteLog);
     if (!confirmed) return;
 
     setDeletingLogId(logId);
@@ -133,10 +140,10 @@ export function ItemDetailClient({
       if (error) throw error;
 
       setLogs((prev) => prev.filter((l) => l.id !== logId));
-      toast.success("Registro de manutenção removido.");
+      toast.success(t.itemDetail.logDeletedToast);
     } catch (err) {
       const message =
-        err instanceof Error ? err.message : "Erro ao remover manutenção.";
+        err instanceof Error ? err.message : t.itemDetail.deleteLogErrorToast;
       toast.error(message);
     } finally {
       setDeletingLogId(null);
@@ -174,7 +181,7 @@ export function ItemDetailClient({
           className="inline-flex items-center gap-1.5 text-sm font-medium text-zinc-500 transition hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
         >
           <ArrowLeft className="h-4 w-4" />
-          Voltar para o Dashboard
+          {t.itemDetail.backToDashboard}
         </Link>
 
         <div className="flex items-center gap-2">
@@ -184,7 +191,7 @@ export function ItemDetailClient({
             className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-3.5 py-2 text-sm font-medium text-zinc-700 transition hover:bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
           >
             <Pencil className="h-4 w-4" />
-            Editar
+            {t.common.edit}
           </button>
 
           <button
@@ -198,7 +205,7 @@ export function ItemDetailClient({
             ) : (
               <Trash2 className="h-4 w-4" />
             )}
-            Excluir
+            {t.common.delete}
           </button>
         </div>
       </div>
@@ -236,12 +243,17 @@ export function ItemDetailClient({
         {/* Warranty progress bar */}
         <div className="mt-6">
           <div className="mb-1.5 flex items-center justify-between text-xs text-zinc-500 dark:text-zinc-400">
-            <span>Compra: {formatDateBR(item.purchase_date)}</span>
             <span>
-              Garantia ({item.warranty_months}{" "}
-              {item.warranty_months === 1 ? "mês" : "meses"}) até{" "}
+              {t.itemDetail.purchaseLabel}{" "}
+              {formatDate(item.purchase_date, locale)}
+            </span>
+            <span>
+              {t.itemDetail.warrantyDurationUntil(
+                item.warranty_months,
+                warrantyMonthUnit,
+              )}{" "}
               <strong className="text-zinc-800 dark:text-zinc-200">
-                {formatDateBR(item.warranty_expires_at)}
+                {formatDate(item.warranty_expires_at, locale)}
               </strong>
             </span>
           </div>
@@ -257,37 +269,40 @@ export function ItemDetailClient({
         <div className="mt-6 grid grid-cols-2 gap-4 border-t border-zinc-100 pt-5 dark:border-zinc-800 sm:grid-cols-4">
           <div>
             <p className="text-xs text-zinc-500 dark:text-zinc-400">
-              Valor pago
+              {t.itemDetail.pricePaid}
             </p>
             <p className="mt-1 text-sm font-semibold text-zinc-900 dark:text-zinc-100">
-              {formatCurrencyBRL(item.price_paid)}
+              {formatCurrency(item.price_paid, locale)}
             </p>
           </div>
           <div>
             <p className="text-xs text-zinc-500 dark:text-zinc-400">
-              Data da compra
+              {t.itemDetail.purchaseDate}
             </p>
             <p className="mt-1 text-sm font-semibold text-zinc-900 dark:text-zinc-100">
-              {formatDateBR(item.purchase_date)}
+              {formatDate(item.purchase_date, locale)}
             </p>
           </div>
           <div>
             <p className="text-xs text-zinc-500 dark:text-zinc-400">
-              Manutenção preventiva
+              {t.itemDetail.preventiveMaintenance}
             </p>
             <p className="mt-1 text-sm font-semibold text-zinc-900 dark:text-zinc-100">
               {item.maintenance_interval_months
-                ? `A cada ${item.maintenance_interval_months} ${item.maintenance_interval_months === 1 ? "mês" : "meses"}`
-                : "Não configurada"}
+                ? t.itemDetail.everyInterval(
+                    item.maintenance_interval_months,
+                    maintenanceMonthUnit,
+                  )
+                : t.itemDetail.notConfigured}
             </p>
           </div>
           <div>
             <p className="text-xs text-zinc-500 dark:text-zinc-400">
-              Próxima manutenção
+              {t.itemDetail.nextMaintenance}
             </p>
             <p className="mt-1 text-sm font-semibold text-zinc-900 dark:text-zinc-100">
               {item.next_maintenance_date
-                ? formatDateBR(item.next_maintenance_date)
+                ? formatDate(item.next_maintenance_date, locale)
                 : "—"}
             </p>
           </div>
@@ -296,7 +311,7 @@ export function ItemDetailClient({
         {item.notes && (
           <div className="mt-5 rounded-xl bg-zinc-50 p-3.5 text-sm text-zinc-700 dark:bg-zinc-950/60 dark:text-zinc-300">
             <p className="mb-1 text-xs font-medium uppercase tracking-wider text-zinc-400">
-              Observações
+              {t.itemDetail.notesHeading}
             </p>
             <p className="whitespace-pre-line">{item.notes}</p>
           </div>
@@ -310,7 +325,7 @@ export function ItemDetailClient({
           <div className="flex items-center justify-between">
             <h2 className="flex items-center gap-2 text-base font-semibold text-zinc-900 dark:text-zinc-50">
               <Receipt className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-              Nota Fiscal
+              {t.itemDetail.receiptHeading}
             </h2>
 
             {receiptUrl && (
@@ -322,15 +337,15 @@ export function ItemDetailClient({
                   className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 px-2.5 py-1 text-xs font-medium text-zinc-700 transition hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
                 >
                   <ExternalLink className="h-3.5 w-3.5" />
-                  Abrir
+                  {t.common.open}
                 </a>
                 <a
                   href={receiptUrl}
-                  download={item.receipt_name || "nota-fiscal"}
+                  download={item.receipt_name || "receipt"}
                   className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1 text-xs font-medium text-white transition hover:bg-emerald-700"
                 >
                   <Download className="h-3.5 w-3.5" />
-                  Baixar
+                  {t.common.download}
                 </a>
               </div>
             )}
@@ -341,10 +356,10 @@ export function ItemDetailClient({
               <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-zinc-300 px-4 py-10 text-center dark:border-zinc-800">
                 <FileText className="h-8 w-8 text-zinc-400" />
                 <p className="mt-2 text-sm font-medium text-zinc-700 dark:text-zinc-300">
-                  Nenhuma nota fiscal anexada
+                  {t.itemDetail.noReceiptTitle}
                 </p>
                 <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
-                  Clique em &quot;Editar&quot; para enviar uma foto ou PDF.
+                  {t.itemDetail.noReceiptHint}
                 </p>
               </div>
             ) : isImageReceipt ? (
@@ -352,7 +367,7 @@ export function ItemDetailClient({
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={receiptUrl}
-                  alt={item.receipt_name || "Nota fiscal"}
+                  alt={item.receipt_name || t.itemDetail.receiptHeading}
                   className="max-h-96 w-full object-contain"
                 />
                 {item.receipt_name && (
@@ -365,7 +380,7 @@ export function ItemDetailClient({
               <div className="overflow-hidden rounded-xl border border-zinc-200 bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-950">
                 <iframe
                   src={receiptUrl}
-                  title={item.receipt_name || "Nota fiscal em PDF"}
+                  title={item.receipt_name || t.itemDetail.receiptHeading}
                   className="h-80 w-full"
                 />
                 {item.receipt_name && (
@@ -379,7 +394,7 @@ export function ItemDetailClient({
                 <div className="flex min-w-0 items-center gap-2.5">
                   <FileText className="h-5 w-5 shrink-0 text-emerald-600" />
                   <span className="truncate text-sm font-medium text-zinc-800 dark:text-zinc-200">
-                    {item.receipt_name || "Arquivo da nota fiscal"}
+                    {item.receipt_name || t.itemDetail.receiptFallbackName}
                   </span>
                 </div>
               </div>
@@ -393,7 +408,7 @@ export function ItemDetailClient({
             <div>
               <h2 className="flex items-center gap-2 text-base font-semibold text-zinc-900 dark:text-zinc-50">
                 <Wrench className="h-4 w-4 text-sky-600 dark:text-sky-400" />
-                Linha do tempo de manutenções
+                {t.itemDetail.timelineHeading}
               </h2>
               {mStatus !== "none" && (
                 <div className="mt-1.5">
@@ -411,7 +426,7 @@ export function ItemDetailClient({
               className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-emerald-700"
             >
               <Plus className="h-3.5 w-3.5" />
-              Registrar manutenção
+              {t.itemDetail.registerMaintenance}
             </button>
           </div>
 
@@ -420,11 +435,10 @@ export function ItemDetailClient({
               <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-zinc-300 px-4 py-10 text-center dark:border-zinc-800">
                 <Wrench className="h-7 w-7 text-zinc-400" />
                 <p className="mt-2 text-sm font-medium text-zinc-700 dark:text-zinc-300">
-                  Nenhuma manutenção registrada
+                  {t.itemDetail.noMaintenanceTitle}
                 </p>
                 <p className="mt-1 max-w-xs text-xs text-zinc-500 dark:text-zinc-400">
-                  Ao registrar uma manutenção, a próxima data preventiva é
-                  recalculada automaticamente.
+                  {t.itemDetail.noMaintenanceHint}
                 </p>
               </div>
             ) : (
@@ -441,12 +455,12 @@ export function ItemDetailClient({
                           <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400">
                             <span className="inline-flex items-center gap-1">
                               <Calendar className="h-3.5 w-3.5" />
-                              {formatDateBR(log.performed_at)} (
-                              {formatRelativeDays(log.performed_at)})
+                              {formatDate(log.performed_at, locale)} (
+                              {formatRelativeDays(log.performed_at, locale)})
                             </span>
                             {log.cost !== null && (
                               <span className="font-medium text-zinc-700 dark:text-zinc-300">
-                                · {formatCurrencyBRL(log.cost)}
+                                · {formatCurrency(log.cost, locale)}
                               </span>
                             )}
                           </div>
@@ -456,7 +470,7 @@ export function ItemDetailClient({
                           type="button"
                           onClick={() => handleDeleteLog(log.id)}
                           disabled={deletingLogId === log.id}
-                          title="Excluir registro"
+                          title={t.itemDetail.deleteLogTitle}
                           className="rounded-lg p-1.5 text-zinc-400 transition hover:bg-rose-50 hover:text-rose-500 dark:hover:bg-rose-500/10"
                         >
                           {deletingLogId === log.id ? (

@@ -1,4 +1,6 @@
 import type { MaintenanceStatus, WarrantyStatus } from "@/types/database";
+import { getLocaleConfig, type Locale } from "@/lib/i18n/types";
+import { DICTIONARIES } from "@/lib/i18n/dictionaries";
 
 const MS_PER_DAY = 1000 * 60 * 60 * 24;
 
@@ -77,29 +79,41 @@ export function getMaintenanceStatus(
   return "ok";
 }
 
-export function formatDateBR(dateStr: string | null | undefined): string {
+export function formatDate(
+  dateStr: string | null | undefined,
+  locale: Locale = "pt",
+): string {
   if (!dateStr) return "—";
   const date = parseLocalDate(dateStr);
-  return new Intl.DateTimeFormat("pt-BR", {
+  const { intl } = getLocaleConfig(locale);
+  return new Intl.DateTimeFormat(intl, {
     day: "2-digit",
     month: "2-digit",
     year: "numeric",
   }).format(date);
 }
 
-export function formatCurrencyBRL(value: number | null | undefined): string {
+export function formatCurrency(
+  value: number | null | undefined,
+  locale: Locale = "pt",
+): string {
   if (value === null || value === undefined || Number.isNaN(value)) return "—";
-  return new Intl.NumberFormat("pt-BR", {
+  const { intl, currency } = getLocaleConfig(locale);
+  return new Intl.NumberFormat(intl, {
     style: "currency",
-    currency: "BRL",
+    currency,
   }).format(value);
 }
 
-export function formatRelativeDays(dateStr: string): string {
+export function formatRelativeDays(
+  dateStr: string,
+  locale: Locale = "pt",
+): string {
   const diff = daysUntil(dateStr);
-  if (diff === 0) return "Hoje";
-  if (diff === 1) return "Amanhã";
-  if (diff === -1) return "Ontem";
-  if (diff > 1) return `Em ${diff} dias`;
-  return `Há ${Math.abs(diff)} dias`;
+  const rel = DICTIONARIES[locale].relative;
+  if (diff === 0) return rel.today;
+  if (diff === 1) return rel.tomorrow;
+  if (diff === -1) return rel.yesterday;
+  if (diff > 1) return rel.inDays(diff);
+  return rel.daysAgo(Math.abs(diff));
 }

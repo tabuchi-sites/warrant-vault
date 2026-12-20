@@ -14,13 +14,14 @@ import {
 import { toast } from "sonner";
 import { createClient } from "@/lib/supabase/client";
 import { itemFormSchema } from "@/lib/validations";
-import { addMonthsToISO, formatDateBR, getTodayISO } from "@/lib/warranty";
+import { addMonthsToISO, formatDate, getTodayISO } from "@/lib/warranty";
 import {
   CATEGORY_OPTIONS,
   type GroupWithRole,
   type Item,
   type ItemCategory,
 } from "@/types/database";
+import { useI18n } from "@/components/i18n-provider";
 
 interface ItemFormModalProps {
   open: boolean;
@@ -52,6 +53,7 @@ function ItemFormModalContent({
   item,
   onSaved,
 }: ItemFormModalProps) {
+  const { t, locale, currencySymbol } = useI18n();
   const isEditing = Boolean(item);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -110,13 +112,13 @@ function ItemFormModalContent({
     if (!selected) return;
 
     if (!ACCEPTED_MIME_TYPES.includes(selected.type)) {
-      toast.error("Formato inválido. Envie JPG, PNG, WEBP ou PDF.");
+      toast.error(t.itemForm.invalidFormatToast);
       e.target.value = "";
       return;
     }
 
     if (selected.size > MAX_FILE_SIZE_BYTES) {
-      toast.error("O arquivo excede o limite de 10 MB.");
+      toast.error(t.itemForm.fileTooLargeToast);
       e.target.value = "";
       return;
     }
@@ -125,14 +127,31 @@ function ItemFormModalContent({
     setRemoveExistingReceipt(false);
   }
 
+  function mapValidationMessage(field: string): string {
+    switch (field) {
+      case "group_id":
+        return t.itemForm.validation.groupInvalid;
+      case "name":
+        return t.itemForm.validation.nameMin;
+      case "purchase_date":
+        return t.itemForm.validation.purchaseDateInvalid;
+      case "warranty_months":
+        return t.itemForm.validation.warrantyInvalid;
+      case "price_paid":
+        return t.itemForm.validation.priceInvalid;
+      case "maintenance_interval_months":
+        return t.itemForm.validation.maintenanceInvalid;
+      default:
+        return t.itemForm.checkFieldsToast;
+    }
+  }
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setFieldErrors({});
 
     const parsedPrice =
-      pricePaid.trim() === ""
-        ? null
-        : Number(pricePaid.replace(",", "."));
+      pricePaid.trim() === "" ? null : Number(pricePaid.replace(",", "."));
     const parsedMaintenance =
       maintenanceInterval.trim() === ""
         ? null
@@ -159,10 +178,10 @@ function ItemFormModalContent({
       const errors: Record<string, string> = {};
       for (const issue of validation.error.issues) {
         const key = String(issue.path[0] ?? "form");
-        if (!errors[key]) errors[key] = issue.message;
+        if (!errors[key]) errors[key] = mapValidationMessage(key);
       }
       setFieldErrors(errors);
-      toast.error("Verifique os campos destacados.");
+      toast.error(t.itemForm.checkFieldsToast);
       return;
     }
 
@@ -174,7 +193,7 @@ function ItemFormModalContent({
       } = await supabase.auth.getUser();
 
       if (!user) {
-        throw new Error("Sessão expirada. Faça login novamente.");
+        throw new Error(t.common.sessionExpired);
       }
 
       const valid = validation.data;
@@ -182,7 +201,6 @@ function ItemFormModalContent({
       let receiptName = item?.receipt_name ?? null;
       let receiptMimeType = item?.receipt_mime_type ?? null;
 
-      // Upload new receipt if provided
       if (file) {
         const ext = file.name.split(".").pop()?.toLowerCase() || "bin";
         const newPath = `${valid.group_id}/${crypto.randomUUID()}.${ext}`;
@@ -195,10 +213,11 @@ function ItemFormModalContent({
           });
 
         if (uploadError) {
-          throw new Error(`Erro ao enviar nota fiscal: ${uploadError.message}`);
+          throw new Error(
+            `${t.itemForm.uploadErrorPrefix} ${uploadError.message}`,
+          );
         }
 
-        // Remove previous receipt if replacing
         if (item?.receipt_path) {
           await supabase.storage.from("receipts").remove([item.receipt_path]);
         }
@@ -264,7 +283,7 @@ function ItemFormModalContent({
 
         if (error) throw error;
         savedItem = data as Item;
-        toast.success("Item atualizado com sucesso!");
+        toast.success(t.itemForm.updatedToast);
       } else {
         const { data, error } = await supabase
           .from("items")
@@ -274,14 +293,14 @@ function ItemFormModalContent({
 
         if (error) throw error;
         savedItem = data as Item;
-        toast.success("Item cadastrado no cofre!");
+        toast.success(t.itemForm.createdToast);
       }
 
       onSaved(savedItem);
       onClose();
     } catch (err) {
       const message =
-        err instanceof Error ? err.message : "Erro ao salvar item.";
+        err instanceof Error ? err.message : t.itemForm.saveErrorToast;
       toast.error(message);
     } finally {
       setSubmitting(false);
@@ -299,17 +318,17 @@ function ItemFormModalContent({
         <div className="flex items-center justify-between border-b border-zinc-200 px-5 py-4 dark:border-zinc-800">
           <div>
             <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-50">
-              {isEditing ? "Editar bem cadastrado" : "Novo item no cofre"}
+              {isEditing ? t.itemForm.editTitle : t.itemForm.createTitle}
             </h2>
             <p className="text-xs text-zinc-500 dark:text-zinc-400">
-              Registre os dados da garantia, manutenção e anexe a nota fiscal.
+              {t.itemForm.subtitle}
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
             disabled={submitting}
-            aria-label="Fechar"
+            aria-label={t.common.close}
             className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-zinc-400 transition hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
           >
             <X className="h-4 w-4" />
@@ -322,7 +341,7 @@ function ItemFormModalContent({
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
                 <label className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
-                  Grupo / Cofre *
+                  {t.itemForm.groupLabel}
                 </label>
                 <select
                   value={groupId}
@@ -344,7 +363,7 @@ function ItemFormModalContent({
 
               <div>
                 <label className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
-                  Categoria *
+                  {t.itemForm.categoryLabel}
                 </label>
                 <select
                   value={category}
@@ -353,7 +372,7 @@ function ItemFormModalContent({
                 >
                   {CATEGORY_OPTIONS.map((opt) => (
                     <option key={opt.value} value={opt.value}>
-                      {opt.label}
+                      {t.categories[opt.value]}
                     </option>
                   ))}
                 </select>
@@ -364,14 +383,14 @@ function ItemFormModalContent({
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
                 <label className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
-                  Nome do produto *
+                  {t.itemForm.nameLabel}
                 </label>
                 <input
                   type="text"
                   required
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder="Ex: Geladeira Frost Free"
+                  placeholder={t.itemForm.namePlaceholder}
                   className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-900 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
                 />
                 {fieldErrors.name && (
@@ -383,13 +402,13 @@ function ItemFormModalContent({
 
               <div>
                 <label className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
-                  Marca / Modelo
+                  {t.itemForm.brandLabel}
                 </label>
                 <input
                   type="text"
                   value={brandModel}
                   onChange={(e) => setBrandModel(e.target.value)}
-                  placeholder="Ex: Brastemp BRM44HK"
+                  placeholder={t.itemForm.brandPlaceholder}
                   className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-900 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
                 />
               </div>
@@ -399,7 +418,7 @@ function ItemFormModalContent({
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
                 <label className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
-                  Data da compra *
+                  {t.itemForm.purchaseDateLabel}
                 </label>
                 <input
                   type="date"
@@ -417,7 +436,7 @@ function ItemFormModalContent({
 
               <div>
                 <label className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
-                  Valor pago (R$)
+                  {t.itemForm.priceLabel(currencySymbol)}
                 </label>
                 <input
                   type="number"
@@ -425,7 +444,7 @@ function ItemFormModalContent({
                   min="0"
                   value={pricePaid}
                   onChange={(e) => setPricePaid(e.target.value)}
-                  placeholder="0,00"
+                  placeholder="0.00"
                   className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-900 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
                 />
                 {fieldErrors.price_paid && (
@@ -440,7 +459,7 @@ function ItemFormModalContent({
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
                 <label className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
-                  Duração da garantia (meses) *
+                  {t.itemForm.warrantyMonthsLabel}
                 </label>
                 <input
                   type="number"
@@ -476,7 +495,7 @@ function ItemFormModalContent({
 
               <div>
                 <label className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
-                  Manutenção preventiva (meses)
+                  {t.itemForm.maintenanceIntervalLabel}
                 </label>
                 <input
                   type="number"
@@ -484,11 +503,11 @@ function ItemFormModalContent({
                   max="120"
                   value={maintenanceInterval}
                   onChange={(e) => setMaintenanceInterval(e.target.value)}
-                  placeholder="Opcional (ex: 6)"
+                  placeholder={t.itemForm.maintenancePlaceholder}
                   className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-900 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
                 />
                 <p className="mt-1 text-[11px] text-zinc-400">
-                  Deixe vazio se o item não precisar de revisão periódica.
+                  {t.itemForm.maintenanceHint}
                 </p>
                 {fieldErrors.maintenance_interval_months && (
                   <p className="mt-1 text-xs text-rose-500">
@@ -504,18 +523,18 @@ function ItemFormModalContent({
                 {previewWarrantyEnd && (
                   <span className="inline-flex items-center gap-1.5">
                     <Calendar className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
-                    Garantia até{" "}
+                    {t.itemForm.warrantyUntilPreview}{" "}
                     <strong className="text-zinc-900 dark:text-zinc-100">
-                      {formatDateBR(previewWarrantyEnd)}
+                      {formatDate(previewWarrantyEnd, locale)}
                     </strong>
                   </span>
                 )}
                 {previewNextMaintenance && (
                   <span className="inline-flex items-center gap-1.5">
                     <Wrench className="h-3.5 w-3.5 text-sky-600 dark:text-sky-400" />
-                    Próxima manutenção:{" "}
+                    {t.itemForm.nextMaintenancePreview}{" "}
                     <strong className="text-zinc-900 dark:text-zinc-100">
-                      {formatDateBR(previewNextMaintenance)}
+                      {formatDate(previewNextMaintenance, locale)}
                     </strong>
                   </span>
                 )}
@@ -525,7 +544,7 @@ function ItemFormModalContent({
             {/* Receipt Upload */}
             <div>
               <label className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
-                Nota fiscal (Foto ou PDF, máx. 10 MB)
+                {t.itemForm.receiptLabel}
               </label>
               <input
                 ref={fileInputRef}
@@ -562,7 +581,7 @@ function ItemFormModalContent({
                   <div className="flex min-w-0 items-center gap-2">
                     <FileText className="h-4 w-4 shrink-0 text-zinc-500" />
                     <span className="truncate text-zinc-700 dark:text-zinc-200">
-                      {item.receipt_name || "Nota fiscal anexada"}
+                      {item.receipt_name || t.itemForm.receiptAttachedFallback}
                     </span>
                   </div>
                   <div className="flex shrink-0 items-center gap-1">
@@ -571,13 +590,13 @@ function ItemFormModalContent({
                       onClick={() => fileInputRef.current?.click()}
                       className="rounded-lg px-2 py-1 text-xs font-medium text-emerald-600 hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-500/10"
                     >
-                      Substituir
+                      {t.itemForm.replaceReceipt}
                     </button>
                     <button
                       type="button"
                       onClick={() => setRemoveExistingReceipt(true)}
                       className="rounded-lg p-1 text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-500/10"
-                      title="Remover anexo"
+                      title={t.itemForm.removeReceiptTitle}
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>
@@ -590,7 +609,7 @@ function ItemFormModalContent({
                   className="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-zinc-300 bg-zinc-50/70 px-4 py-4 text-sm text-zinc-600 transition hover:border-emerald-500 hover:bg-emerald-50/40 hover:text-emerald-700 dark:border-zinc-700 dark:bg-zinc-950/40 dark:text-zinc-400 dark:hover:border-emerald-500 dark:hover:text-emerald-300"
                 >
                   <Upload className="h-4 w-4" />
-                  <span>Clique para anexar foto ou PDF da nota fiscal</span>
+                  <span>{t.itemForm.uploadPrompt}</span>
                 </button>
               )}
             </div>
@@ -598,13 +617,13 @@ function ItemFormModalContent({
             {/* Notes */}
             <div>
               <label className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
-                Observações
+                {t.itemForm.notesLabel}
               </label>
               <textarea
                 rows={2}
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
-                placeholder="Número de série, loja onde comprou, detalhes da garantia estendida..."
+                placeholder={t.itemForm.notesPlaceholder}
                 className="w-full resize-none rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-900 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
               />
             </div>
@@ -617,7 +636,7 @@ function ItemFormModalContent({
               disabled={submitting}
               className="rounded-xl border border-zinc-200 px-4 py-2 text-sm font-medium text-zinc-700 transition hover:bg-zinc-50 disabled:opacity-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
             >
-              Cancelar
+              {t.common.cancel}
             </button>
             <button
               type="submit"
@@ -625,7 +644,7 @@ function ItemFormModalContent({
               className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white shadow-xs transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
             >
               {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
-              {isEditing ? "Salvar alterações" : "Cadastrar item"}
+              {isEditing ? t.itemForm.saveChanges : t.itemForm.createButton}
             </button>
           </div>
         </form>

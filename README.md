@@ -6,7 +6,7 @@ Web MVP for tracking durable goods, storing invoices/receipts securely, and moni
 
 - **Runtime & Automation**: [mise](https://mise.jdx.dev/) (`node` LTS, `pnpm` latest, `task` latest) + [Task](https://taskfile.dev/) (`Taskfile.yml`)
 - **Framework**: Next.js 16 (App Router) + React 19 + TypeScript
-- **Styling**: Tailwind CSS v4 (mobile-first + dark mode)
+- **Styling**: Tailwind CSS v4 (mobile-first, dark mode, i18n in PT/EN/ES)
 - **Backend**: Supabase (Auth, PostgreSQL with RLS, private Storage)
 - **Validation & UI**: Zod, Lucide Icons, Sonner Toasts
 

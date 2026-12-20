@@ -1,3 +1,5 @@
+"use client";
+
 import {
   Car,
   Laptop,
@@ -10,8 +12,8 @@ import type {
   MaintenanceStatus,
   WarrantyStatus,
 } from "@/types/database";
-import { CATEGORY_LABELS } from "@/types/database";
 import { formatRelativeDays } from "@/lib/warranty";
+import { useI18n } from "@/components/i18n-provider";
 
 export function WarrantyBadge({
   status,
@@ -22,6 +24,8 @@ export function WarrantyBadge({
   expiresAt?: string;
   showRelative?: boolean;
 }) {
+  const { t, locale } = useI18n();
+
   const styles: Record<WarrantyStatus, string> = {
     active:
       "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300",
@@ -37,20 +41,16 @@ export function WarrantyBadge({
     expired: "bg-rose-500",
   };
 
-  const labels: Record<WarrantyStatus, string> = {
-    active: "Ativa",
-    expiring: "Vencendo em breve",
-    expired: "Expirada",
-  };
-
   return (
     <span
       className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium ${styles[status]}`}
     >
       <span className={`h-1.5 w-1.5 rounded-full ${dots[status]}`} />
-      <span>{labels[status]}</span>
+      <span>{t.warranty.status[status]}</span>
       {showRelative && expiresAt && (
-        <span className="opacity-75">· {formatRelativeDays(expiresAt)}</span>
+        <span className="opacity-75">
+          · {formatRelativeDays(expiresAt, locale)}
+        </span>
       )}
     </span>
   );
@@ -63,6 +63,8 @@ export function MaintenanceBadge({
   status: MaintenanceStatus;
   nextDate: string | null;
 }) {
+  const { t, locale } = useI18n();
+
   if (status === "none" || !nextDate) return null;
 
   const styles: Record<Exclude<MaintenanceStatus, "none">, string> = {
@@ -73,10 +75,11 @@ export function MaintenanceBadge({
       "border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300",
   };
 
+  const relative = formatRelativeDays(nextDate, locale);
   const label =
     status === "overdue"
-      ? `Manutenção atrasada (${formatRelativeDays(nextDate)})`
-      : `Manutenção ${formatRelativeDays(nextDate).toLowerCase()}`;
+      ? t.maintenance.overdue(relative)
+      : t.maintenance.scheduled(relative);
 
   return (
     <span
@@ -108,13 +111,14 @@ export function CategoryIcon({
 }
 
 export function CategoryBadge({ category }: { category: ItemCategory }) {
+  const { t } = useI18n();
   return (
     <span className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-100 px-2 py-0.5 text-xs font-medium text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
       <CategoryIcon
         category={category}
         className="h-3.5 w-3.5 text-zinc-500 dark:text-zinc-400"
       />
-      {CATEGORY_LABELS[category]}
+      {t.categories[category]}
     </span>
   );
 }

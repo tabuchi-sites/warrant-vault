@@ -21,8 +21,8 @@ import {
   type WarrantyStatus,
 } from "@/types/database";
 import {
-  formatCurrencyBRL,
-  formatDateBR,
+  formatCurrency,
+  formatDate,
   getMaintenanceStatus,
   getWarrantyStatus,
 } from "@/lib/warranty";
@@ -33,6 +33,7 @@ import {
   WarrantyBadge,
 } from "@/components/ui/badges";
 import { ItemFormModal } from "@/components/items/item-form-modal";
+import { useI18n } from "@/components/i18n-provider";
 
 interface DashboardClientProps {
   initialItems: Item[];
@@ -43,6 +44,7 @@ export function DashboardClient({
   initialItems,
   groups,
 }: DashboardClientProps) {
+  const { t, locale } = useI18n();
   const [items, setItems] = useState<Item[]>(initialItems);
   const [selectedGroupId, setSelectedGroupId] = useState<string>("all");
   const [selectedCategory, setSelectedCategory] = useState<
@@ -101,7 +103,8 @@ export function DashboardClient({
         return false;
       }
       if (q) {
-        const hay = `${item.name} ${item.brand_model ?? ""} ${item.notes ?? ""}`.toLowerCase();
+        const hay =
+          `${item.name} ${item.brand_model ?? ""} ${item.notes ?? ""}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -124,10 +127,10 @@ export function DashboardClient({
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-zinc-900 dark:text-zinc-50">
-            Dashboard
+            {t.dashboard.title}
           </h1>
           <p className="mt-0.5 text-sm text-zinc-500 dark:text-zinc-400">
-            Acompanhe suas garantias, notas fiscais e manutenções preventivas.
+            {t.dashboard.subtitle}
           </p>
         </div>
 
@@ -138,7 +141,7 @@ export function DashboardClient({
           className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
         >
           <Plus className="h-4 w-4" />
-          Novo Item
+          {t.dashboard.newItem}
         </button>
       </div>
 
@@ -153,7 +156,7 @@ export function DashboardClient({
               : "border border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800"
           }`}
         >
-          Todos os grupos
+          {t.dashboard.allGroups}
         </button>
 
         {groups.map((group) => (
@@ -176,7 +179,7 @@ export function DashboardClient({
           href="/groups"
           className="inline-flex items-center gap-1 rounded-full px-2.5 py-1.5 text-xs font-medium text-emerald-600 transition hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-500/10"
         >
-          Gerenciar grupos
+          {t.dashboard.manageGroups}
         </Link>
       </div>
 
@@ -185,7 +188,7 @@ export function DashboardClient({
         <div className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-2xs dark:border-zinc-800 dark:bg-zinc-900">
           <div className="flex items-center justify-between">
             <span className="text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-              Itens cadastrados
+              {t.dashboard.totalItemsCard}
             </span>
             <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
               <Archive className="h-4 w-4" />
@@ -195,9 +198,9 @@ export function DashboardClient({
             {metrics.total}
           </p>
           <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
-            Patrimônio registrado:{" "}
+            {t.dashboard.registeredValue}{" "}
             <span className="font-medium text-zinc-700 dark:text-zinc-300">
-              {formatCurrencyBRL(metrics.totalValue)}
+              {formatCurrency(metrics.totalValue, locale)}
             </span>
           </p>
         </div>
@@ -205,7 +208,7 @@ export function DashboardClient({
         <div className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-2xs dark:border-zinc-800 dark:bg-zinc-900">
           <div className="flex items-center justify-between">
             <span className="text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-              Garantias vencendo (30d)
+              {t.dashboard.expiringCard}
             </span>
             <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400">
               <AlertTriangle className="h-4 w-4" />
@@ -216,15 +219,15 @@ export function DashboardClient({
           </p>
           <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
             {metrics.expired > 0
-              ? `${metrics.expired} ${metrics.expired === 1 ? "garantia expirada" : "garantias expiradas"}`
-              : "Nenhuma garantia expirada"}
+              ? t.dashboard.expiredCount(metrics.expired)
+              : t.dashboard.noExpired}
           </p>
         </div>
 
         <div className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-2xs dark:border-zinc-800 dark:bg-zinc-900">
           <div className="flex items-center justify-between">
             <span className="text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-              Próximas manutenções
+              {t.dashboard.maintenanceCard}
             </span>
             <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-sky-500/10 text-sky-600 dark:text-sky-400">
               <Wrench className="h-4 w-4" />
@@ -236,11 +239,10 @@ export function DashboardClient({
           <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
             {metrics.overdueMaintenance > 0 ? (
               <span className="font-medium text-rose-600 dark:text-rose-400">
-                {metrics.overdueMaintenance}{" "}
-                {metrics.overdueMaintenance === 1 ? "atrasada" : "atrasadas"}
+                {t.dashboard.overdueCount(metrics.overdueMaintenance)}
               </span>
             ) : (
-              "Nos próximos 30 dias"
+              t.dashboard.next30Days
             )}
           </p>
         </div>
@@ -255,7 +257,7 @@ export function DashboardClient({
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Buscar por produto, marca, modelo ou observação..."
+              placeholder={t.dashboard.searchPlaceholder}
               className="w-full rounded-xl border border-zinc-200 bg-zinc-50 py-2 pl-9 pr-3 text-sm text-zinc-900 outline-none transition focus:border-emerald-500 focus:bg-white focus:ring-2 focus:ring-emerald-500/20 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
             />
           </div>
@@ -265,13 +267,13 @@ export function DashboardClient({
             onChange={(e) =>
               setSelectedStatus(e.target.value as WarrantyStatus | "all")
             }
-            aria-label="Filtrar por status da garantia"
+            aria-label={t.dashboard.allStatuses}
             className="rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-sm text-zinc-700 outline-none focus:border-emerald-500 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-200"
           >
-            <option value="all">Todos os status</option>
-            <option value="active">Garantia ativa</option>
-            <option value="expiring">Vencendo em breve</option>
-            <option value="expired">Expirada</option>
+            <option value="all">{t.dashboard.allStatuses}</option>
+            <option value="active">{t.dashboard.statusActive}</option>
+            <option value="expiring">{t.dashboard.statusExpiring}</option>
+            <option value="expired">{t.dashboard.statusExpired}</option>
           </select>
         </div>
 
@@ -285,7 +287,7 @@ export function DashboardClient({
                 : "bg-zinc-100 text-zinc-600 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700"
             }`}
           >
-            Todas categorias
+            {t.dashboard.allCategories}
           </button>
           {CATEGORY_OPTIONS.map((cat) => (
             <button
@@ -298,7 +300,7 @@ export function DashboardClient({
                   : "bg-zinc-100 text-zinc-600 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700"
               }`}
             >
-              {cat.label}
+              {t.categories[cat.value]}
             </button>
           ))}
         </div>
@@ -313,13 +315,13 @@ export function DashboardClient({
             </div>
             <h3 className="text-base font-semibold text-zinc-900 dark:text-zinc-100">
               {items.length === 0
-                ? "Seu cofre ainda está vazio"
-                : "Nenhum item encontrado com esses filtros"}
+                ? t.dashboard.emptyVaultTitle
+                : t.dashboard.emptyFilterTitle}
             </h3>
             <p className="mt-1 max-w-sm text-sm text-zinc-500 dark:text-zinc-400">
               {items.length === 0
-                ? "Cadastre seu primeiro bem durável, anexe a nota fiscal e nunca mais perca um prazo de garantia."
-                : "Tente limpar a busca ou selecionar outra categoria."}
+                ? t.dashboard.emptyVaultDesc
+                : t.dashboard.emptyFilterDesc}
             </p>
             {items.length === 0 && groups.length > 0 && (
               <button
@@ -328,7 +330,7 @@ export function DashboardClient({
                 className="mt-5 inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-700"
               >
                 <Plus className="h-4 w-4" />
-                Cadastrar primeiro item
+                {t.dashboard.registerFirstItem}
               </button>
             )}
           </div>
@@ -347,7 +349,10 @@ export function DashboardClient({
                   <div>
                     <div className="flex items-start justify-between gap-3">
                       <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-zinc-100 text-zinc-700 transition group-hover:bg-emerald-500/10 group-hover:text-emerald-600 dark:bg-zinc-800 dark:text-zinc-300 dark:group-hover:text-emerald-400">
-                        <CategoryIcon category={item.category} className="h-5 w-5" />
+                        <CategoryIcon
+                          category={item.category}
+                          className="h-5 w-5"
+                        />
                       </span>
                       <WarrantyBadge status={wStatus} />
                     </div>
@@ -356,7 +361,7 @@ export function DashboardClient({
                       {item.name}
                     </h3>
                     <p className="mt-0.5 line-clamp-1 text-xs text-zinc-500 dark:text-zinc-400">
-                      {item.brand_model || "Sem marca/modelo"}
+                      {item.brand_model || t.dashboard.noBrandModel}
                     </p>
 
                     <div className="mt-3 flex flex-wrap items-center gap-1.5">
@@ -382,13 +387,15 @@ export function DashboardClient({
                   <div className="mt-4 flex items-center justify-between border-t border-zinc-100 pt-3 text-xs text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">
                     <span className="inline-flex items-center gap-1">
                       <Calendar className="h-3.5 w-3.5" />
-                      Até {formatDateBR(item.warranty_expires_at)}
+                      {t.dashboard.untilDate(
+                        formatDate(item.warranty_expires_at, locale),
+                      )}
                     </span>
 
                     <div className="flex items-center gap-2">
                       {item.receipt_path && (
                         <span
-                          title="Nota fiscal anexada"
+                          title={t.dashboard.receiptAttachedTitle}
                           className="inline-flex items-center text-emerald-600 dark:text-emerald-400"
                         >
                           <FileText className="h-3.5 w-3.5" />
@@ -396,7 +403,7 @@ export function DashboardClient({
                       )}
                       {item.price_paid !== null && (
                         <span className="font-medium text-zinc-700 dark:text-zinc-300">
-                          {formatCurrencyBRL(item.price_paid)}
+                          {formatCurrency(item.price_paid, locale)}
                         </span>
                       )}
                       <ChevronRight className="h-4 w-4 text-zinc-400 transition group-hover:translate-x-0.5 group-hover:text-emerald-600" />

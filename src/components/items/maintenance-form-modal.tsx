@@ -5,8 +5,9 @@ import { Calendar, Loader2, Wrench, X } from "lucide-react";
 import { toast } from "sonner";
 import { createClient } from "@/lib/supabase/client";
 import { maintenanceFormSchema } from "@/lib/validations";
-import { addMonthsToISO, formatDateBR, getTodayISO } from "@/lib/warranty";
+import { addMonthsToISO, formatDate, getTodayISO } from "@/lib/warranty";
 import type { Item, MaintenanceLog } from "@/types/database";
+import { useI18n } from "@/components/i18n-provider";
 
 interface MaintenanceFormModalProps {
   open: boolean;
@@ -25,6 +26,7 @@ function MaintenanceFormModalContent({
   item,
   onCreated,
 }: MaintenanceFormModalProps) {
+  const { t, locale, currencySymbol } = useI18n();
   const [performedAt, setPerformedAt] = useState(getTodayISO());
   const [title, setTitle] = useState("");
   const [cost, setCost] = useState("");
@@ -50,7 +52,7 @@ function MaintenanceFormModalContent({
     });
 
     if (!validation.success) {
-      toast.error(validation.error.issues[0]?.message || "Dados inválidos.");
+      toast.error(t.maintenanceForm.invalidDataToast);
       return;
     }
 
@@ -62,7 +64,7 @@ function MaintenanceFormModalContent({
       } = await supabase.auth.getUser();
 
       if (!user) {
-        throw new Error("Sessão expirada. Faça login novamente.");
+        throw new Error(t.common.sessionExpired);
       }
 
       const valid = validation.data;
@@ -99,19 +101,24 @@ function MaintenanceFormModalContent({
 
       toast.success(
         nextDate
-          ? `Manutenção registrada! Próxima prevista para ${formatDateBR(nextDate)}.`
-          : "Manutenção registrada no histórico!",
+          ? t.maintenanceForm.savedWithNextToast(formatDate(nextDate, locale))
+          : t.maintenanceForm.savedToast,
       );
       onCreated(logData as MaintenanceLog, nextDate);
       onClose();
     } catch (err) {
       const message =
-        err instanceof Error ? err.message : "Erro ao registrar manutenção.";
+        err instanceof Error ? err.message : t.maintenanceForm.saveErrorToast;
       toast.error(message);
     } finally {
       setSubmitting(false);
     }
   }
+
+  const monthUnit =
+    item.maintenance_interval_months === 1
+      ? t.common.monthSingular
+      : t.common.monthPlural;
 
   return (
     <div
@@ -128,7 +135,7 @@ function MaintenanceFormModalContent({
             </span>
             <div>
               <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-50">
-                Registrar manutenção
+                {t.maintenanceForm.title}
               </h2>
               <p className="text-xs text-zinc-500 dark:text-zinc-400">
                 {item.name}
@@ -139,6 +146,7 @@ function MaintenanceFormModalContent({
             type="button"
             onClick={onClose}
             disabled={submitting}
+            aria-label={t.common.close}
             className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
           >
             <X className="h-4 w-4" />
@@ -148,14 +156,14 @@ function MaintenanceFormModalContent({
         <form onSubmit={handleSubmit} className="space-y-4 p-5">
           <div>
             <label className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
-              Descrição da manutenção *
+              {t.maintenanceForm.descriptionLabel}
             </label>
             <input
               type="text"
               required
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="Ex: Limpeza de filtro, troca de óleo, revisão anual"
+              placeholder={t.maintenanceForm.descriptionPlaceholder}
               className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-900 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
             />
           </div>
@@ -163,7 +171,7 @@ function MaintenanceFormModalContent({
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <label className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
-                Data realizada *
+                {t.maintenanceForm.performedAtLabel}
               </label>
               <input
                 type="date"
@@ -176,7 +184,7 @@ function MaintenanceFormModalContent({
 
             <div>
               <label className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
-                Custo (R$)
+                {t.maintenanceForm.costLabel(currencySymbol)}
               </label>
               <input
                 type="number"
@@ -184,7 +192,7 @@ function MaintenanceFormModalContent({
                 min="0"
                 value={cost}
                 onChange={(e) => setCost(e.target.value)}
-                placeholder="Opcional"
+                placeholder={t.maintenanceForm.costPlaceholder}
                 className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-900 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
               />
             </div>
@@ -192,25 +200,26 @@ function MaintenanceFormModalContent({
 
           <div>
             <label className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
-              Observações / Técnico responsável
+              {t.maintenanceForm.notesLabel}
             </label>
             <textarea
               rows={2}
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              placeholder="Peças trocadas, oficina, contato do técnico..."
+              placeholder={t.maintenanceForm.notesPlaceholder}
               className="w-full resize-none rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-900 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
             />
           </div>
 
-          {recalculatedNextDate && (
+          {recalculatedNextDate && item.maintenance_interval_months && (
             <div className="flex items-center gap-2 rounded-xl border border-sky-200 bg-sky-50 px-3 py-2.5 text-xs text-sky-800 dark:border-sky-500/30 dark:bg-sky-500/10 dark:text-sky-200">
               <Calendar className="h-4 w-4 shrink-0" />
               <span>
-                A próxima manutenção preventiva será recalculada para{" "}
-                <strong>{formatDateBR(recalculatedNextDate)}</strong> (intervalo
-                de {item.maintenance_interval_months}{" "}
-                {item.maintenance_interval_months === 1 ? "mês" : "meses"}).
+                {t.maintenanceForm.recalculatedPreview(
+                  formatDate(recalculatedNextDate, locale),
+                  item.maintenance_interval_months,
+                  monthUnit,
+                )}
               </span>
             </div>
           )}
@@ -222,7 +231,7 @@ function MaintenanceFormModalContent({
               disabled={submitting}
               className="rounded-xl border border-zinc-200 px-4 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
             >
-              Cancelar
+              {t.common.cancel}
             </button>
             <button
               type="submit"
@@ -230,7 +239,7 @@ function MaintenanceFormModalContent({
               className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
             >
               {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
-              Salvar manutenção
+              {t.maintenanceForm.saveButton}
             </button>
           </div>
         </form>

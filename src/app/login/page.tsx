@@ -15,12 +15,15 @@ import { toast } from "sonner";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
 import { SetupRequired } from "@/components/setup-required";
 import { useTheme } from "@/components/theme-provider";
+import { useI18n } from "@/components/i18n-provider";
+import { LanguageSwitcher } from "@/components/language-switcher";
 
 type AuthMode = "signin" | "signup";
 
 export default function LoginPage() {
   const router = useRouter();
   const { resolvedTheme, toggleTheme } = useTheme();
+  const { t } = useI18n();
   const [mode, setMode] = useState<AuthMode>("signin");
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
@@ -44,7 +47,7 @@ export default function LoginPage() {
           password,
         });
         if (error) throw error;
-        toast.success("Bem-vindo de volta!");
+        toast.success(t.login.welcomeBackToast);
         router.push("/");
         router.refresh();
       } else {
@@ -58,19 +61,17 @@ export default function LoginPage() {
         });
         if (error) throw error;
         if (data.session) {
-          toast.success("Conta criada com sucesso!");
+          toast.success(t.login.accountCreatedToast);
           router.push("/");
           router.refresh();
         } else {
-          toast.success(
-            "Cadastro realizado! Verifique seu e-mail para confirmar a conta.",
-          );
+          toast.success(t.login.checkEmailToast);
           setMode("signin");
         }
       }
     } catch (err) {
       const message =
-        err instanceof Error ? err.message : "Erro ao autenticar.";
+        err instanceof Error ? err.message : t.login.authErrorToast;
       toast.error(message);
     } finally {
       setLoading(false);
@@ -90,9 +91,7 @@ export default function LoginPage() {
       if (error) throw error;
     } catch (err) {
       const message =
-        err instanceof Error
-          ? err.message
-          : "Não foi possível iniciar login com Google.";
+        err instanceof Error ? err.message : t.login.googleErrorToast;
       toast.error(message);
       setOauthLoading(false);
     }
@@ -100,18 +99,21 @@ export default function LoginPage() {
 
   return (
     <div className="relative flex min-h-screen flex-col items-center justify-center px-4 py-10">
-      <button
-        type="button"
-        onClick={toggleTheme}
-        aria-label="Alternar tema"
-        className="absolute right-4 top-4 inline-flex h-10 w-10 items-center justify-center rounded-xl border border-zinc-200 bg-white text-zinc-600 transition hover:bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800"
-      >
-        {resolvedTheme === "dark" ? (
-          <Sun className="h-4 w-4" />
-        ) : (
-          <Moon className="h-4 w-4" />
-        )}
-      </button>
+      <div className="absolute right-4 top-4 flex items-center gap-2">
+        <LanguageSwitcher />
+        <button
+          type="button"
+          onClick={toggleTheme}
+          aria-label={t.nav.toggleTheme}
+          className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-zinc-200 bg-white text-zinc-600 transition hover:bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800"
+        >
+          {resolvedTheme === "dark" ? (
+            <Sun className="h-4 w-4" />
+          ) : (
+            <Moon className="h-4 w-4" />
+          )}
+        </button>
+      </div>
 
       <div className="w-full max-w-md">
         <div className="mb-8 text-center">
@@ -119,10 +121,10 @@ export default function LoginPage() {
             <ShieldCheck className="h-6 w-6" />
           </div>
           <h1 className="text-2xl font-bold tracking-tight text-zinc-900 dark:text-zinc-50">
-            Cofre de Garantias
+            {t.appName}
           </h1>
           <p className="mt-1.5 text-sm text-zinc-500 dark:text-zinc-400">
-            Suas notas fiscais, garantias e manutenções em um só lugar.
+            {t.login.tagline}
           </p>
         </div>
 
@@ -137,7 +139,7 @@ export default function LoginPage() {
                   : "text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-200"
               }`}
             >
-              Entrar
+              {t.login.signInTab}
             </button>
             <button
               type="button"
@@ -148,7 +150,7 @@ export default function LoginPage() {
                   : "text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-200"
               }`}
             >
-              Criar conta
+              {t.login.signUpTab}
             </button>
           </div>
 
@@ -159,7 +161,7 @@ export default function LoginPage() {
                   htmlFor="full_name"
                   className="mb-1.5 block text-xs font-medium text-zinc-700 dark:text-zinc-300"
                 >
-                  Nome completo
+                  {t.login.fullNameLabel}
                 </label>
                 <div className="relative">
                   <User className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
@@ -169,7 +171,7 @@ export default function LoginPage() {
                     required
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
-                    placeholder="Ex: Maria Silva"
+                    placeholder={t.login.fullNamePlaceholder}
                     className="w-full rounded-xl border border-zinc-200 bg-white py-2.5 pl-10 pr-3 text-sm text-zinc-900 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
                   />
                 </div>
@@ -181,7 +183,7 @@ export default function LoginPage() {
                 htmlFor="email"
                 className="mb-1.5 block text-xs font-medium text-zinc-700 dark:text-zinc-300"
               >
-                E-mail
+                {t.login.emailLabel}
               </label>
               <div className="relative">
                 <Mail className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
@@ -192,7 +194,7 @@ export default function LoginPage() {
                   autoComplete="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="voce@exemplo.com"
+                  placeholder={t.login.emailPlaceholder}
                   className="w-full rounded-xl border border-zinc-200 bg-white py-2.5 pl-10 pr-3 text-sm text-zinc-900 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
                 />
               </div>
@@ -203,7 +205,7 @@ export default function LoginPage() {
                 htmlFor="password"
                 className="mb-1.5 block text-xs font-medium text-zinc-700 dark:text-zinc-300"
               >
-                Senha
+                {t.login.passwordLabel}
               </label>
               <div className="relative">
                 <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
@@ -217,7 +219,7 @@ export default function LoginPage() {
                   }
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Mínimo 6 caracteres"
+                  placeholder={t.login.passwordPlaceholder}
                   className="w-full rounded-xl border border-zinc-200 bg-white py-2.5 pl-10 pr-3 text-sm text-zinc-900 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
                 />
               </div>
@@ -229,13 +231,15 @@ export default function LoginPage() {
               className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
             >
               {loading && <Loader2 className="h-4 w-4 animate-spin" />}
-              {mode === "signin" ? "Entrar no Cofre" : "Criar conta gratuita"}
+              {mode === "signin" ? t.login.signInButton : t.login.signUpButton}
             </button>
           </form>
 
           <div className="my-5 flex items-center gap-3">
             <div className="h-px flex-1 bg-zinc-200 dark:bg-zinc-800" />
-            <span className="text-xs text-zinc-400">ou continue com</span>
+            <span className="text-xs text-zinc-400">
+              {t.login.orContinueWith}
+            </span>
             <div className="h-px flex-1 bg-zinc-200 dark:bg-zinc-800" />
           </div>
 
@@ -267,7 +271,7 @@ export default function LoginPage() {
                 />
               </svg>
             )}
-            Continuar com Google
+            {t.login.googleButton}
           </button>
         </div>
       </div>

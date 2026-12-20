@@ -15,22 +15,18 @@ import { toast } from "sonner";
 import { createClient } from "@/lib/supabase/client";
 import { groupFormSchema } from "@/lib/validations";
 import type { Group, GroupWithRole } from "@/types/database";
+import { useI18n } from "@/components/i18n-provider";
 
 interface GroupsClientProps {
   initialGroups: GroupWithRole[];
   currentUserId: string;
 }
 
-const ROLE_LABELS: Record<GroupWithRole["role"], string> = {
-  owner: "Proprietário",
-  admin: "Administrador",
-  member: "Membro",
-};
-
 export function GroupsClient({
   initialGroups,
   currentUserId,
 }: GroupsClientProps) {
+  const { t } = useI18n();
   const [groups, setGroups] = useState<GroupWithRole[]>(initialGroups);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
@@ -51,7 +47,7 @@ export function GroupsClient({
     });
 
     if (!parsed.success) {
-      toast.error(parsed.error.issues[0]?.message || "Dados inválidos.");
+      toast.error(t.groups.createErrorToast);
       return;
     }
 
@@ -72,10 +68,10 @@ export function GroupsClient({
       ]);
       setName("");
       setDescription("");
-      toast.success(`Grupo "${created.name}" criado com sucesso!`);
+      toast.success(t.groups.createdToast(created.name));
     } catch (err) {
       const message =
-        err instanceof Error ? err.message : "Erro ao criar grupo.";
+        err instanceof Error ? err.message : t.groups.createErrorToast;
       toast.error(message);
     } finally {
       setCreating(false);
@@ -86,7 +82,7 @@ export function GroupsClient({
     e.preventDefault();
     const trimmed = inviteCode.trim().toUpperCase();
     if (trimmed.length < 4) {
-      toast.error("Informe um código de convite válido.");
+      toast.error(t.groups.invalidCodeToast);
       return;
     }
 
@@ -105,12 +101,10 @@ export function GroupsClient({
         return [...prev, { ...joined, role: "member" }];
       });
       setInviteCode("");
-      toast.success(`Você entrou no grupo "${joined.name}"!`);
+      toast.success(t.groups.joinedToast(joined.name));
     } catch (err) {
       const message =
-        err instanceof Error
-          ? err.message
-          : "Código de convite inválido ou expirado.";
+        err instanceof Error ? err.message : t.groups.joinErrorToast;
       toast.error(message);
     } finally {
       setJoining(false);
@@ -121,18 +115,18 @@ export function GroupsClient({
     try {
       await navigator.clipboard.writeText(group.invite_code);
       setCopiedId(group.id);
-      toast.success("Código de convite copiado!");
+      toast.success(t.groups.copiedToast);
       setTimeout(() => setCopiedId(null), 2000);
     } catch {
-      toast.error("Não foi possível copiar o código.");
+      toast.error(t.groups.copyErrorToast);
     }
   }
 
   async function handleLeaveOrDelete(group: GroupWithRole) {
     const isOwner = group.created_by === currentUserId;
     const message = isOwner
-      ? `Excluir o grupo "${group.name}"? Todos os itens e notas fiscais desse grupo também serão removidos.`
-      : `Deseja sair do grupo "${group.name}"?`;
+      ? t.groups.confirmDeleteGroup(group.name)
+      : t.groups.confirmLeaveGroup(group.name);
 
     if (!window.confirm(message)) return;
 
@@ -145,7 +139,7 @@ export function GroupsClient({
           .delete()
           .eq("id", group.id);
         if (error) throw error;
-        toast.success("Grupo excluído.");
+        toast.success(t.groups.deletedToast);
       } else {
         const { error } = await supabase
           .from("group_members")
@@ -153,13 +147,13 @@ export function GroupsClient({
           .eq("group_id", group.id)
           .eq("user_id", currentUserId);
         if (error) throw error;
-        toast.success("Você saiu do grupo.");
+        toast.success(t.groups.leftToast);
       }
 
       setGroups((prev) => prev.filter((g) => g.id !== group.id));
     } catch (err) {
       const errMsg =
-        err instanceof Error ? err.message : "Erro ao atualizar grupo.";
+        err instanceof Error ? err.message : t.groups.updateErrorToast;
       toast.error(errMsg);
     } finally {
       setBusyGroupId(null);
@@ -170,11 +164,10 @@ export function GroupsClient({
     <main className="mx-auto max-w-5xl px-4 py-6 sm:px-6 sm:py-8">
       <div>
         <h1 className="text-2xl font-bold tracking-tight text-zinc-900 dark:text-zinc-50">
-          Grupos & Equipes
+          {t.groups.title}
         </h1>
         <p className="mt-0.5 text-sm text-zinc-500 dark:text-zinc-400">
-          Compartilhe garantias e notas fiscais com sua casa, família ou
-          escritório.
+          {t.groups.subtitle}
         </p>
       </div>
 
@@ -186,7 +179,7 @@ export function GroupsClient({
         >
           <h2 className="flex items-center gap-2 text-sm font-semibold text-zinc-900 dark:text-zinc-50">
             <Plus className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-            Criar novo grupo
+            {t.groups.createHeading}
           </h2>
           <div className="mt-4 space-y-3">
             <input
@@ -194,14 +187,14 @@ export function GroupsClient({
               required
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="Ex: Casa, Escritório, Apartamento"
+              placeholder={t.groups.namePlaceholder}
               className="w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-sm text-zinc-900 outline-none focus:border-emerald-500 focus:bg-white focus:ring-2 focus:ring-emerald-500/20 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
             />
             <input
               type="text"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="Descrição opcional"
+              placeholder={t.groups.descPlaceholder}
               className="w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-sm text-zinc-900 outline-none focus:border-emerald-500 focus:bg-white focus:ring-2 focus:ring-emerald-500/20 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
             />
             <button
@@ -210,7 +203,7 @@ export function GroupsClient({
               className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-60"
             >
               {creating && <Loader2 className="h-4 w-4 animate-spin" />}
-              Criar grupo
+              {t.groups.createButton}
             </button>
           </div>
         </form>
@@ -222,18 +215,17 @@ export function GroupsClient({
           <div>
             <h2 className="flex items-center gap-2 text-sm font-semibold text-zinc-900 dark:text-zinc-50">
               <KeyRound className="h-4 w-4 text-sky-600 dark:text-sky-400" />
-              Entrar com código de convite
+              {t.groups.joinHeading}
             </h2>
             <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
-              Peça o código de 8 caracteres para o criador do grupo e cole
-              abaixo.
+              {t.groups.joinHint}
             </p>
             <input
               type="text"
               required
               value={inviteCode}
               onChange={(e) => setInviteCode(e.target.value.toUpperCase())}
-              placeholder="EX: A1B2C3D4"
+              placeholder={t.groups.codePlaceholder}
               className="mt-4 w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 font-mono text-sm uppercase tracking-widest text-zinc-900 outline-none focus:border-emerald-500 focus:bg-white focus:ring-2 focus:ring-emerald-500/20 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
             />
           </div>
@@ -243,7 +235,7 @@ export function GroupsClient({
             className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-zinc-200 bg-zinc-900 px-4 py-2 text-sm font-semibold text-white transition hover:bg-zinc-800 disabled:opacity-60 dark:border-zinc-700 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200"
           >
             {joining && <Loader2 className="h-4 w-4 animate-spin" />}
-            Entrar no grupo
+            {t.groups.joinButton}
           </button>
         </form>
       </div>
@@ -251,7 +243,7 @@ export function GroupsClient({
       {/* Groups list */}
       <section className="mt-8">
         <h2 className="text-sm font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-          Seus grupos ({groups.length})
+          {t.groups.yourGroups(groups.length)}
         </h2>
 
         <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -273,7 +265,7 @@ export function GroupsClient({
                           {group.name}
                         </h3>
                         <span className="inline-block rounded-md bg-zinc-100 px-1.5 py-0.5 text-[11px] font-medium text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">
-                          {ROLE_LABELS[group.role]}
+                          {t.roles[group.role]}
                         </span>
                       </div>
                     </div>
@@ -282,7 +274,11 @@ export function GroupsClient({
                       type="button"
                       onClick={() => handleLeaveOrDelete(group)}
                       disabled={busyGroupId === group.id}
-                      title={isOwner ? "Excluir grupo" : "Sair do grupo"}
+                      title={
+                        isOwner
+                          ? t.groups.deleteGroupTitle
+                          : t.groups.leaveGroupTitle
+                      }
                       className="rounded-lg p-1.5 text-zinc-400 transition hover:bg-rose-50 hover:text-rose-500 dark:hover:bg-rose-500/10"
                     >
                       {busyGroupId === group.id ? (
@@ -305,7 +301,7 @@ export function GroupsClient({
                 <div className="mt-4 flex items-center justify-between border-t border-zinc-100 pt-3 dark:border-zinc-800">
                   <div>
                     <p className="text-[11px] text-zinc-400">
-                      Código de convite
+                      {t.groups.inviteCodeLabel}
                     </p>
                     <p className="font-mono text-sm font-semibold tracking-wider text-zinc-800 dark:text-zinc-200">
                       {group.invite_code}
@@ -320,12 +316,12 @@ export function GroupsClient({
                     {copiedId === group.id ? (
                       <>
                         <Check className="h-3.5 w-3.5 text-emerald-500" />
-                        Copiado
+                        {t.groups.copied}
                       </>
                     ) : (
                       <>
                         <Copy className="h-3.5 w-3.5" />
-                        Copiar código
+                        {t.groups.copyCode}
                       </>
                     )}
                   </button>
