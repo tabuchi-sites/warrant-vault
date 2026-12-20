@@ -1,0 +1,74 @@
+# https://taskfile.dev
+version: "3"
+
+silent: true
+
+tasks:
+  default:
+    desc: List all available tasks
+    cmds:
+      - task --list
+
+  setup:
+    desc: Set up project (mise tools, dependencies, and .env.local)
+    cmds:
+      - mise install
+      - task: install
+      - task: env:init
+      - echo "✓ Setup complete! Fill in .env.local and run 'task dev'."
+
+  install:
+    desc: Install dependencies with pnpm
+    cmds:
+      - pnpm install
+
+  env:init:
+    desc: Create .env.local from .env.example if it does not exist
+    status:
+      - test -f .env.local
+    cmds:
+      - cp .env.example .env.local
+      - echo "✓ Created .env.local from .env.example"
+
+  dev:
+    desc: Start Next.js development server
+    cmds:
+      - pnpm dev
+
+  build:
+    desc: Build production bundle
+    cmds:
+      - pnpm build
+
+  start:
+    desc: Start production server
+    cmds:
+      - pnpm start
+
+  lint:
+    desc: Run ESLint
+    cmds:
+      - pnpm lint
+
+  typecheck:
+    desc: Run TypeScript type check
+    cmds:
+      - pnpm typecheck
+
+  check:
+    desc: Run typecheck and lint
+    cmds:
+      - task: typecheck
+      - task: lint
+
+  verify:
+    desc: Run typecheck, lint, and production build
+    cmds:
+      - task: check
+      - task: build
+
+  clean:
+    desc: Remove build artifacts (.next, tsbuildinfo)
+    cmds:
+      - rm -rf .next tsconfig.tsbuildinfo
+      - echo "✓ Cleaned build cache"
