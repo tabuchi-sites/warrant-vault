@@ -1,11 +1,13 @@
+import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/server";
 import { SetupRequired } from "@/components/setup-required";
 import { AppHeader } from "@/components/app-header";
 import { GroupsClient } from "@/components/groups/groups-client";
+import { PageSkeleton } from "@/components/ui/page-skeleton";
 import type { Group, GroupRole, GroupWithRole } from "@/types/database";
 
-export default async function GroupsPage() {
+async function GroupsContent() {
   if (!isSupabaseConfigured()) {
     return <SetupRequired />;
   }
@@ -54,5 +56,13 @@ export default async function GroupsPage() {
       />
       <GroupsClient initialGroups={groups} currentUserId={user.id} />
     </div>
+  );
+}
+
+export default function GroupsPage() {
+  return (
+    <Suspense fallback={<PageSkeleton />}>
+      <GroupsContent />
+    </Suspense>
   );
 }

@@ -1,11 +1,13 @@
+import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/server";
 import { SetupRequired } from "@/components/setup-required";
 import { AppHeader } from "@/components/app-header";
 import { DashboardClient } from "@/components/dashboard/dashboard-client";
+import { PageSkeleton } from "@/components/ui/page-skeleton";
 import type { Group, GroupRole, GroupWithRole, Item } from "@/types/database";
 
-export default async function HomePage() {
+async function DashboardContent() {
   if (!isSupabaseConfigured()) {
     return <SetupRequired />;
   }
@@ -62,5 +64,13 @@ export default async function HomePage() {
         groups={groups}
       />
     </div>
+  );
+}
+
+export default function HomePage() {
+  return (
+    <Suspense fallback={<PageSkeleton />}>
+      <DashboardContent />
+    </Suspense>
   );
 }

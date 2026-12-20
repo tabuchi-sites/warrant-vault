@@ -1,8 +1,10 @@
+import { Suspense } from "react";
 import { notFound, redirect } from "next/navigation";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/server";
 import { SetupRequired } from "@/components/setup-required";
 import { AppHeader } from "@/components/app-header";
 import { ItemDetailClient } from "@/components/items/item-detail-client";
+import { PageSkeleton } from "@/components/ui/page-skeleton";
 import type {
   Group,
   GroupRole,
@@ -15,7 +17,7 @@ interface ItemDetailPageProps {
   params: Promise<{ id: string }>;
 }
 
-export default async function ItemDetailPage({ params }: ItemDetailPageProps) {
+async function ItemDetailContent({ params }: ItemDetailPageProps) {
   if (!isSupabaseConfigured()) {
     return <SetupRequired />;
   }
@@ -97,5 +99,13 @@ export default async function ItemDetailPage({ params }: ItemDetailPageProps) {
         initialReceiptUrl={receiptUrl}
       />
     </div>
+  );
+}
+
+export default function ItemDetailPage({ params }: ItemDetailPageProps) {
+  return (
+    <Suspense fallback={<PageSkeleton />}>
+      <ItemDetailContent params={params} />
+    </Suspense>
   );
 }
